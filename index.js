@@ -28,8 +28,9 @@ async function run() {
 
     const db = client.db("edubridge");
     const usersCollection = db.collection("users");
+    const teachersCollection = db.collection("teachers");
 
-    // All user routes
+    // All user ralated routes
     app.post("/users", async (req, res) => {
       const user = req.body;
       const query = { email: user.email };
@@ -41,6 +42,19 @@ async function run() {
 
       const result = await usersCollection.insertOne(user);
       res.send({ message: "User saved", inserted: true, result });
+    });
+
+    // All teacher realated routes
+
+    // Teacher request
+    app.post("/teacher-requrests", async (req, res) => {
+      try {
+        const data = req.body;
+        const result = await teachersCollection.insertOne(data);
+        res.send({ success: true, insertedId: result.insertedId });
+      } catch (error) {
+        res.status(500).send({ success: false, message: "Server error " });
+      }
     });
 
     // Send a ping to confirm a successful connection
