@@ -31,6 +31,15 @@ async function run() {
     const teachersCollection = db.collection("teachers");
 
     // All user ralated routes
+
+    // show user info
+    app.get("/users/info/:email", async (req, res) => {
+      const email = req.params.email;
+      const user = await usersCollection.findOne({ email });
+      res.send(user);
+    });
+
+    // User info save from Db
     app.post("/users", async (req, res) => {
       const user = req.body;
       const query = { email: user.email };
@@ -46,6 +55,23 @@ async function run() {
 
     // All teacher realated routes
 
+    app.get("/teacher/status/:email", async (req, res) => {
+      try {
+        const email = req.params.email;
+
+        const teacher = await teachersCollection.findOne({ email: email });
+
+        if (!teacher) {
+          return res.send({ status: null });
+        }
+
+        res.send({ status: teacher.status || null });
+      } catch (error) {
+        console.error("Error fetching user status:", error);
+        res.status(500).send({ message: "Server Error" });
+      }
+    });
+
     // Teacher request
     app.post("/teacher-requrests", async (req, res) => {
       try {
@@ -54,6 +80,28 @@ async function run() {
         res.send({ success: true, insertedId: result.insertedId });
       } catch (error) {
         res.status(500).send({ success: false, message: "Server error " });
+      }
+    });
+
+    // Teacher status update when user resubmit from
+    app.patch("/teacher/status/:email", async (req, res) => {
+      try {
+        const email = req.params.email;
+        const { status } = req.body;
+
+        const result = await teachersCollection.updateOne(
+          { email },
+          { $set: { status: status } }
+        );
+
+        if (result.modifiedCount > 0) {
+          return res.send({ success: true, message: "Status updated" });
+        } else {
+          return res.send({ success: false, message: "No change made" });
+        }
+      } catch (error) {
+        console.error("Status update error:", error);
+        res.status(500).send({ success: false, message: "Server error" });
       }
     });
 
