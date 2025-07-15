@@ -1,7 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
-const { MongoClient, ServerApiVersion } = require("mongodb");
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -39,6 +39,19 @@ async function run() {
       res.send(user);
     });
 
+    // Get users with optional search
+    app.get("/users", async (req, res) => {
+      const search = req.query.search || "";
+      const query = {
+        $or: [
+          { name: { $regex: search, $options: "i" } },
+          { email: { $regex: search, $options: "i" } },
+        ],
+      };
+      const users = await usersCollection.find(query).toArray();
+      res.send(users);
+    });
+
     // User info save from Db
     app.post("/users", async (req, res) => {
       const user = req.body;
@@ -53,8 +66,27 @@ async function run() {
       res.send({ message: "User saved", inserted: true, result });
     });
 
+    // Promote user to admin
+    app.patch("/users/make-admin/:id", async (req, res) => {
+      const id = req.params.id;
+      const result = await usersCollection.updateOne(
+        { _id: new ObjectId(id) },
+        { $set: { role: "admin" } }
+      );
+      res.send(result);
+    });
+
     // All teacher realated routes
 
+    // All pending teacher show
+    app.get("/teacher-requests", async (req, res) => {
+      const teachers = await teachersCollection
+        .find({ status: "pending" })
+        .toArray();
+      res.send(teachers);
+    });
+
+    // All teacher current status
     app.get("/teacher/status/:email", async (req, res) => {
       try {
         const email = req.params.email;
@@ -88,6 +120,13 @@ async function run() {
       try {
         const email = req.params.email;
         const { status } = req.body;
+
+        if (status === "teacher") {
+          const userRoleUpdate = await usersCollection.updateOne(
+            { email },
+            { $set: { role: "teacher" } }
+          );
+        }
 
         const result = await teachersCollection.updateOne(
           { email },
