@@ -223,6 +223,33 @@ async function run() {
       }
     });
 
+    // show all classes Public
+    app.get("/classes/approved", async (req, res) => {
+      const result = await classesCollection
+        .find({ status: "approved" })
+        .toArray();
+      res.send(result);
+    });
+
+    // specific class detials
+    app.get("/classes/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+        const result = await classesCollection.findOne({
+          _id: new ObjectId(id),
+        });
+
+        if (!result) {
+          return res.status(404).send({ message: "Class not found" });
+        }
+
+        res.send(result);
+      } catch (error) {
+        console.error("Error fetching class:", error);
+        res.status(500).send({ message: "Server error" });
+      }
+    });
+
     // Specific user view her classes
     app.get(
       "/classes/teacher/:email",
