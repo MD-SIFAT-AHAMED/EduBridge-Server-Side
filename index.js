@@ -82,7 +82,7 @@ async function run() {
       const email = req.decoded.email;
       console.log("Decoded email:", email);
       const user = await usersCollection.findOne({ email });
-      console.log("User from DB:", user); 
+      console.log("User from DB:", user);
       if (!user || user.role !== "teacher") {
         return res.status(403).send({ message: "Forbidden Access" });
       }
@@ -151,26 +151,22 @@ async function run() {
     });
 
     // All teacher current status
-    app.get(
-      "/teacher/status/:email",
-      verifyToken,
-      async (req, res) => {
-        try {
-          const email = req.params.email;
+    app.get("/teacher/status/:email", verifyToken, async (req, res) => {
+      try {
+        const email = req.params.email;
 
-          const teacher = await teachersCollection.findOne({ email: email });
+        const teacher = await teachersCollection.findOne({ email: email });
 
-          if (!teacher) {
-            return res.send({ status: null });
-          }
-
-          res.send({ status: teacher.status || null });
-        } catch (error) {
-          console.error("Error fetching user status:", error);
-          res.status(500).send({ message: "Server Error" });
+        if (!teacher) {
+          return res.send({ status: null });
         }
+
+        res.send({ status: teacher.status || null });
+      } catch (error) {
+        console.error("Error fetching user status:", error);
+        res.status(500).send({ message: "Server Error" });
       }
-    );
+    });
 
     // Teacher request
     app.post("/teacher-requrests", verifyToken, async (req, res) => {
@@ -227,8 +223,20 @@ async function run() {
       }
     });
 
-    // Teacher class add 
-    app.post("/classes", verifyToken,verifyTeacher, async (req, res) => {
+    // Specific user view her classes
+    app.get(
+      "/classes/teacher/:email",
+      verifyToken,
+      verifyTeacher,
+      async (req, res) => {
+        const email = req.params.email;
+        const result = await classesCollection.find({ email }).toArray();
+        res.send(result);
+      }
+    );
+
+    // Teacher class add
+    app.post("/classes", verifyToken, verifyTeacher, async (req, res) => {
       try {
         const newClass = req.body;
         const result = await classesCollection.insertOne(newClass);
@@ -256,6 +264,26 @@ async function run() {
         res.send(result);
       }
     );
+
+    // class all data update
+    app.put("/classes/:id", async (req, res) => {
+      const id = req.params.id;
+      const updatedData = req.body;
+      const result = await classesCollection.updateOne(
+        { _id: new ObjectId(id) },
+        { $set: updatedData }
+      );
+      res.send(result);
+    });
+
+    //Teacher her class delete
+    app.delete("/classes/:id", verifyToken, verifyTeacher, async (req, res) => {
+      const id = req.params.id;
+      const result = await classesCollection.deleteOne({
+        _id: new ObjectId(id),
+      });
+      res.send(result);
+    });
 
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
