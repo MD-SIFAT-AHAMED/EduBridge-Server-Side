@@ -36,6 +36,7 @@ async function run() {
     const db = client.db("edubridge");
     const usersCollection = db.collection("users");
     const teachersCollection = db.collection("teachers");
+    const classesCollection = db.collection("classes");
 
     // Custom middlewares
 
@@ -96,7 +97,7 @@ async function run() {
     });
 
     // Get users with optional search
-    app.get("/users", verifyToken,verifyAdmin, async (req, res) => {
+    app.get("/users", verifyToken, verifyAdmin, async (req, res) => {
       const search = req.query.search || "";
       const query = {
         $or: [
@@ -207,6 +208,18 @@ async function run() {
       } catch (error) {
         console.error("Status update error:", error);
         res.status(500).send({ success: false, message: "Server error" });
+      }
+    });
+
+    // Todo Classes related all route
+    app.post("/classes", verifyToken, verifyTeacher, async (req, res) => {
+      try {
+        const newClass = req.body;
+        const result = await classesCollection.insertOne(newClass);
+        res.send(result);
+      } catch (error) {
+        console.error("Error creating class:", error);
+        res.status(500).send({ message: "Server Error" });
       }
     });
 
