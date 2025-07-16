@@ -80,7 +80,9 @@ async function run() {
 
     const verifyTeacher = async (req, res, next) => {
       const email = req.decoded.email;
+      console.log("Decoded email:", email);
       const user = await usersCollection.findOne({ email });
+      console.log("User from DB:", user); 
       if (!user || user.role !== "teacher") {
         return res.status(403).send({ message: "Forbidden Access" });
       }
@@ -152,7 +154,6 @@ async function run() {
     app.get(
       "/teacher/status/:email",
       verifyToken,
-      verifyAdmin,
       async (req, res) => {
         try {
           const email = req.params.email;
@@ -212,7 +213,22 @@ async function run() {
     });
 
     // Todo Classes related all route
-    app.post("/classes", verifyToken, verifyTeacher, async (req, res) => {
+
+    // show All pending and approved class details
+    app.get("/classes", verifyToken, verifyAdmin, async (req, res) => {
+      try {
+        const statues = ["pending", "approved"];
+        const classes = await classesCollection
+          .find({ status: { $in: statues } })
+          .toArray();
+        res.send(classes);
+      } catch (error) {
+        res.status(500).send({ message: "Server error" });
+      }
+    });
+
+    // Teacher class add 
+    app.post("/classes", verifyToken,verifyTeacher, async (req, res) => {
       try {
         const newClass = req.body;
         const result = await classesCollection.insertOne(newClass);
@@ -222,6 +238,24 @@ async function run() {
         res.status(500).send({ message: "Server Error" });
       }
     });
+
+    // Class status update
+    app.patch(
+      "/classes/status/:id",
+      verifyToken,
+      verifyAdmin,
+      async (req, res) => {
+        const id = req.params.id;
+        const { status } = req.body;
+
+        const result = await classesCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $set: { status: status } }
+        );
+
+        res.send(result);
+      }
+    );
 
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
