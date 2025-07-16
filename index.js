@@ -1,10 +1,17 @@
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
+const admin = require("firebase-admin");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 
 const app = express();
 const port = process.env.PORT || 5000;
+
+// firebaseAdmin.js
+const serviceAccount = require("./firebaseAdmin.json");
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount),
+});
 
 // Middleware
 app.use(cors());
@@ -30,17 +37,66 @@ async function run() {
     const usersCollection = db.collection("users");
     const teachersCollection = db.collection("teachers");
 
-    // All user ralated routes
+    // Custom middlewares
+
+    const verifyToken = async (req, res, next) => {
+      const authHeader = req.headers.authorization;
+
+      if (!authHeader?.startsWith("Bearer ")) {
+        return res.status(401).send({ error: "Unauthorized access" });
+      }
+
+      const token = authHeader.split(" ")[1];
+      // Verify token
+      try {
+        const decoded = await admin.auth().verifyIdToken(token);
+        req.decoded = decoded; // decoded.email, uid etc.
+        next();
+      } catch (err) {
+        res.status(401).send({ error: "Invalid Token" });
+      }
+    };
+
+    // Todo
+
+    // const varifyEmailToken = async (req, res, next) => {
+    //   const email = req.query.email || req.body.email || req.params.email;
+
+    //   if (email !== req.decoded.email) {
+    //     return res.status(403).send({ message: "Forbidden Access" });
+    //   }
+    //   next();
+    // };
+
+    const verifyAdmin = async (req, res, next) => {
+      const email = req.decoded.email;
+      const user = await usersCollection.findOne({ email });
+      if (!user || user.role !== "admin") {
+        return res.status(403).send({ message: "Forbidden Access" });
+      }
+      next();
+    };
+
+    const verifyTeacher = async (req, res, next) => {
+      const email = req.decoded.email;
+      const user = await usersCollection.findOne({ email });
+      if (!user || user.role !== "teacher") {
+        return res.status(403).send({ message: "Forbidden Access" });
+      }
+      next();
+    };
+
+    //Todo All user ralated routes
 
     // show user info
-    app.get("/users/info/:email", async (req, res) => {
+    app.get("/users/info/:email", verifyToken, async (req, res) => {
       const email = req.params.email;
       const user = await usersCollection.findOne({ email });
       res.send(user);
     });
 
     // Get users with optional search
-    app.get("/users", async (req, res) => {
+    app.get("/users", verifyToken,verifyAdmin, async (req, res) => {
       const search = req.query.search || "";
       const query = {
         $or: [
@@ -67,19 +123,24 @@ async function run() {
     });
 
     // Promote user to admin
-    app.patch("/users/make-admin/:id", async (req, res) => {
-      const id = req.params.id;
-      const result = await usersCollection.updateOne(
-        { _id: new ObjectId(id) },
-        { $set: { role: "admin" } }
-      );
-      res.send(result);
-    });
+    app.patch(
+      "/users/make-admin/:id",
+      verifyToken,
+      verifyAdmin,
+      async (req, res) => {
+        const id = req.params.id;
+        const result = await usersCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $set: { role: "admin" } }
+        );
+        res.send(result);
+      }
+    );
 
-    // All teacher realated routes
+    //Todo All teacher realated routes
 
     // All pending teacher show
-    app.get("/teacher-requests", async (req, res) => {
+    app.get("/teacher-requests", verifyToken, verifyAdmin, async (req, res) => {
       const teachers = await teachersCollection
         .find({ status: "pending" })
         .toArray();
@@ -87,25 +148,30 @@ async function run() {
     });
 
     // All teacher current status
-    app.get("/teacher/status/:email", async (req, res) => {
-      try {
-        const email = req.params.email;
+    app.get(
+      "/teacher/status/:email",
+      verifyToken,
+      verifyAdmin,
+      async (req, res) => {
+        try {
+          const email = req.params.email;
 
-        const teacher = await teachersCollection.findOne({ email: email });
+          const teacher = await teachersCollection.findOne({ email: email });
 
-        if (!teacher) {
-          return res.send({ status: null });
+          if (!teacher) {
+            return res.send({ status: null });
+          }
+
+          res.send({ status: teacher.status || null });
+        } catch (error) {
+          console.error("Error fetching user status:", error);
+          res.status(500).send({ message: "Server Error" });
         }
-
-        res.send({ status: teacher.status || null });
-      } catch (error) {
-        console.error("Error fetching user status:", error);
-        res.status(500).send({ message: "Server Error" });
       }
-    });
+    );
 
     // Teacher request
-    app.post("/teacher-requrests", async (req, res) => {
+    app.post("/teacher-requrests", verifyToken, async (req, res) => {
       try {
         const data = req.body;
         const result = await teachersCollection.insertOne(data);
@@ -116,7 +182,7 @@ async function run() {
     });
 
     // Teacher status update when user resubmit from
-    app.patch("/teacher/status/:email", async (req, res) => {
+    app.patch("/teacher/status/:email", verifyToken, async (req, res) => {
       try {
         const email = req.params.email;
         const { status } = req.body;
