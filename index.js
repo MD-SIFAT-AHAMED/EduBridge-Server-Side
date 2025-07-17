@@ -13,6 +13,9 @@ admin.initializeApp({
   credential: admin.credential.cert(serviceAccount),
 });
 
+// Stripe payment secret key
+const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
+
 // Middleware
 app.use(cors());
 app.use(express.json());
@@ -37,6 +40,7 @@ async function run() {
     const usersCollection = db.collection("users");
     const teachersCollection = db.collection("teachers");
     const classesCollection = db.collection("classes");
+    const paymentCollection = db.collection("payments");
 
     // Custom middlewares
 
@@ -232,7 +236,7 @@ async function run() {
     });
 
     // specific class detials
-    app.get("/classes/:id", async (req, res) => {
+    app.get("/classes/:id", verifyToken, async (req, res) => {
       try {
         const id = req.params.id;
         const result = await classesCollection.findOne({
@@ -310,6 +314,43 @@ async function run() {
         _id: new ObjectId(id),
       });
       res.send(result);
+    });
+
+    // Todo Payment realted all routes
+
+    // payments information store and enroll count update
+    app.post("/payments", async (req, res) => {
+      try {
+        const payment = req.body;
+        console.log(payment);
+        const result = await paymentCollection.insertOne(payment);
+
+        const updateResult = await classesCollection.updateOne(
+          { _id: new ObjectId(payment.classId) },
+          { $inc: { totalEnrolled: 1 } }
+        );
+        res.send({ message: "payment processd and class enrolled" });
+      } catch (err) {
+        res.status(500).send({ message: "Payment failed" });
+      }
+    });
+
+    //Payment create-payment-intent
+    app.post("/create-payment-intent", async (req, res) => {
+      const { price } = req.body;
+
+      const amount = parseInt(price * 100); // convert to cents
+      try {
+        const paymentIntent = await stripe.paymentIntents.create({
+          amount, //in cents
+          currency: "usd",
+          payment_method_types: ["card"],
+        });
+
+        res.send({ clientSecret: paymentIntent.client_secret });
+      } catch (error) {
+        res.status(500).send({ message: "Payment Intent Error", error });
+      }
     });
 
     // Send a ping to confirm a successful connection
