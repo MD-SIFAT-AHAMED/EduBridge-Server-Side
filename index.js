@@ -41,6 +41,7 @@ async function run() {
     const teachersCollection = db.collection("teachers");
     const classesCollection = db.collection("classes");
     const paymentCollection = db.collection("payments");
+    const enrollCollection = db.collection("enroll");
 
     // Custom middlewares
 
@@ -297,7 +298,7 @@ async function run() {
     );
 
     // class all data update
-    app.put("/classes/:id", async (req, res) => {
+    app.put("/classes/:id", verifyToken, verifyTeacher, async (req, res) => {
       const id = req.params.id;
       const updatedData = req.body;
       const result = await classesCollection.updateOne(
@@ -316,10 +317,26 @@ async function run() {
       res.send(result);
     });
 
-    // Todo Payment realted all routes
+    //Todo Enroll class related route
+
+    // show User specific enroll classes
+    app.get("/enroll/classes/:email", verifyToken, async (req, res) => {
+      const email = req.params.email;
+      const enrollData = await enrollCollection.find({email}).toArray();
+      res.send(enrollData);
+    });
+
+    // Enroll classes data store
+    app.post("/enroll/classes", verifyToken, async (req, res) => {
+      const classData = req.body;
+      const classRes = await enrollCollection.insertOne(classData);
+      res.send(classRes);
+    });
+
+    // Todo Payment related all routes
 
     // payments information store and enroll count update
-    app.post("/payments", async (req, res) => {
+    app.post("/payments", verifyToken, async (req, res) => {
       try {
         const payment = req.body;
         console.log(payment);
@@ -336,7 +353,7 @@ async function run() {
     });
 
     //Payment create-payment-intent
-    app.post("/create-payment-intent", async (req, res) => {
+    app.post("/create-payment-intent", verifyToken, async (req, res) => {
       const { price } = req.body;
 
       const amount = parseInt(price * 100); // convert to cents
