@@ -42,6 +42,7 @@ async function run() {
     const classesCollection = db.collection("classes");
     const paymentCollection = db.collection("payments");
     const enrollCollection = db.collection("enroll");
+    const assignmentsCollection = db.collection("assignments");
 
     // Custom middlewares
 
@@ -322,7 +323,7 @@ async function run() {
     // show User specific enroll classes
     app.get("/enroll/classes/:email", verifyToken, async (req, res) => {
       const email = req.params.email;
-      const enrollData = await enrollCollection.find({email}).toArray();
+      const enrollData = await enrollCollection.find({ email }).toArray();
       res.send(enrollData);
     });
 
@@ -332,6 +333,56 @@ async function run() {
       const classRes = await enrollCollection.insertOne(classData);
       res.send(classRes);
     });
+
+    // Todo Enrollment related route
+    // Show this class enroll count
+    app.get(
+      "/enrollments/class/count/:classId",
+      verifyToken,
+      verifyTeacher,
+      async (req, res) => {
+        const classId = req.params.classId;
+        const enrollCount = await classesCollection.findOne({
+          _id: new ObjectId(classId),
+        });
+        res.send(enrollCount);
+      }
+    );
+
+    // Todo Assignment related api
+
+    //Assignment count
+    app.get(
+      "/assignment/class/count/:id",
+      verifyToken,
+      verifyTeacher,
+      async (req, res) => {
+        try {
+          const classId = req.params.id;
+
+          const query = { classId };
+
+          const count = await assignmentsCollection.countDocuments(query);
+
+          res.send({ count });
+        } catch (error) {
+          console.error("Error counting assignments:", error);
+          res.status(500).send({ message: "Internal server error" });
+        }
+      }
+    );
+
+    // Assignment create
+    app.post(
+      "/assignment/create",
+      verifyToken,
+      verifyTeacher,
+      async (req, res) => {
+        const assignmentData = req.body;
+        const assignRes = await assignmentsCollection.insertOne(assignmentData);
+        res.send(assignRes);
+      }
+    );
 
     // Todo Payment related all routes
 
