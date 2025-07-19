@@ -43,6 +43,7 @@ async function run() {
     const paymentCollection = db.collection("payments");
     const enrollCollection = db.collection("enroll");
     const assignmentsCollection = db.collection("assignments");
+    const submissionsCollection = db.collection("submissions");
 
     // Custom middlewares
 
@@ -351,6 +352,16 @@ async function run() {
 
     // Todo Assignment related api
 
+    // Assignment deatils
+    app.get("/assignments/:id", verifyToken, async (req, res) => {
+      const classId = req.params.id;
+      console.log({ classId });
+      const assingmentDeatils = await assignmentsCollection
+        .find({ classId })
+        .toArray();
+      res.send(assingmentDeatils);
+    });
+
     //Assignment count
     app.get(
       "/assignment/class/count/:id",
@@ -383,6 +394,21 @@ async function run() {
         res.send(assignRes);
       }
     );
+
+    // Todo Assignment submission related routes
+
+    // assignment submission api
+    app.post("/assignment/submisstion", verifyToken, async (req, res) => {
+      try {
+        const submissionData = req.body;
+        const submisstionRes = await submissionsCollection.insertOne(
+          submissionData
+        );
+        res.send(submisstionRes);
+      } catch (err) {
+        res.status(500).send({ message: "Internal server error" });
+      }
+    });
 
     // Todo Payment related all routes
 
