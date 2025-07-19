@@ -214,6 +214,17 @@ async function run() {
 
     // Todo Classes related all route
 
+    // Show all popular classes
+    app.get("/popular-classes", async (req, res) => {
+      const popular = await classesCollection
+        .find({ status: "approved" })
+        .sort({ totalEnrolled: -1 }) // descending
+        .limit(6)
+        .toArray();
+
+      res.send(popular);
+    });
+
     // show All pending and approved class details
     app.get("/classes", verifyToken, verifyAdmin, async (req, res) => {
       try {
@@ -423,8 +434,13 @@ async function run() {
 
     //Todo Feedback related all routes
 
-    
+    //show all feedback
+    app.get("/feedback", async (req, res) => {
+      const feedbacks = await feedbackCollection.find().toArray();
+      res.send(feedbacks);
+    });
 
+    // feedback store
     app.post("/feedback", verifyToken, async (req, res) => {
       try {
         const feedbackData = req.body;
