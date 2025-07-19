@@ -44,6 +44,7 @@ async function run() {
     const enrollCollection = db.collection("enroll");
     const assignmentsCollection = db.collection("assignments");
     const submissionsCollection = db.collection("submissions");
+    const feedbackCollection = db.collection("feedbacks");
 
     // Custom middlewares
 
@@ -87,9 +88,7 @@ async function run() {
 
     const verifyTeacher = async (req, res, next) => {
       const email = req.decoded.email;
-      console.log("Decoded email:", email);
       const user = await usersCollection.findOne({ email });
-      console.log("User from DB:", user);
       if (!user || user.role !== "teacher") {
         return res.status(403).send({ message: "Forbidden Access" });
       }
@@ -170,7 +169,6 @@ async function run() {
 
         res.send({ status: teacher.status || null });
       } catch (error) {
-        console.error("Error fetching user status:", error);
         res.status(500).send({ message: "Server Error" });
       }
     });
@@ -210,7 +208,6 @@ async function run() {
           return res.send({ success: false, message: "No change made" });
         }
       } catch (error) {
-        console.error("Status update error:", error);
         res.status(500).send({ success: false, message: "Server error" });
       }
     });
@@ -252,7 +249,6 @@ async function run() {
 
         res.send(result);
       } catch (error) {
-        console.error("Error fetching class:", error);
         res.status(500).send({ message: "Server error" });
       }
     });
@@ -276,7 +272,6 @@ async function run() {
         const result = await classesCollection.insertOne(newClass);
         res.send(result);
       } catch (error) {
-        console.error("Error creating class:", error);
         res.status(500).send({ message: "Server Error" });
       }
     });
@@ -355,7 +350,6 @@ async function run() {
     // Assignment deatils
     app.get("/assignments/:id", verifyToken, async (req, res) => {
       const classId = req.params.id;
-      console.log({ classId });
       const assingmentDeatils = await assignmentsCollection
         .find({ classId })
         .toArray();
@@ -377,7 +371,6 @@ async function run() {
 
           res.send({ count });
         } catch (error) {
-          console.error("Error counting assignments:", error);
           res.status(500).send({ message: "Internal server error" });
         }
       }
@@ -397,8 +390,26 @@ async function run() {
 
     // Todo Assignment submission related routes
 
+    // assignment submission count
+    app.get(
+      "/assigmnet/submission/count/:id",
+      verifyToken,
+      verifyTeacher,
+      async (req, res) => {
+        try {
+          const classId = req.params.id;
+          const query = { classId };
+          console.log(query);
+          const count = await submissionsCollection.countDocuments(query);
+          res.send({ count });
+        } catch (err) {
+          res.status(500).send({ message: "Internal server error" });
+        }
+      }
+    );
+
     // assignment submission api
-    app.post("/assignment/submisstion", verifyToken, async (req, res) => {
+    app.post("/assignment-submission", verifyToken, async (req, res) => {
       try {
         const submissionData = req.body;
         const submisstionRes = await submissionsCollection.insertOne(
@@ -410,13 +421,35 @@ async function run() {
       }
     });
 
+    //Todo Feedback related all routes
+
+    
+
+    app.post("/feedback", verifyToken, async (req, res) => {
+      try {
+        const feedbackData = req.body;
+        const feedbackRes = await feedbackCollection.insertOne(feedbackData);
+        res.send(feedbackRes);
+      } catch (error) {
+        res.status(500).send({ message: "Internal server error" });
+      }
+    });
+
+    // all stats count
+    app.get("/stats/overview", async (req, res) => {
+      const totalUsers = await usersCollection.estimatedDocumentCount();
+      const totalClasses = await classesCollection.estimatedDocumentCount();
+      const totalEnrollments = await enrollCollection.estimatedDocumentCount();
+      console.log(totalUsers, totalClasses, totalEnrollments);
+      res.send({ totalUsers, totalClasses, totalEnrollments });
+    });
+
     // Todo Payment related all routes
 
     // payments information store and enroll count update
     app.post("/payments", verifyToken, async (req, res) => {
       try {
         const payment = req.body;
-        console.log(payment);
         const result = await paymentCollection.insertOne(payment);
 
         const updateResult = await classesCollection.updateOne(
