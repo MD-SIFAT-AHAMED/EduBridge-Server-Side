@@ -95,6 +95,17 @@ async function run() {
       next();
     };
 
+    const verifyAdminOrTeacher = async (req, res, next) => {
+      const email = req.decoded.email;
+      const user = await usersCollection.findOne({ email });
+
+      if (!user || (user.role !== "admin" && user.role !== "teacher")) {
+        return res.status(403).send({ message: "Forbidden Access" });
+      }
+
+      next();
+    };
+
     //Todo All user ralated routes
 
     // show user info
@@ -346,7 +357,7 @@ async function run() {
     app.get(
       "/enrollments/class/count/:classId",
       verifyToken,
-      verifyTeacher,
+      verifyAdminOrTeacher,
       async (req, res) => {
         const classId = req.params.classId;
         const enrollCount = await classesCollection.findOne({
@@ -371,7 +382,7 @@ async function run() {
     app.get(
       "/assignment/class/count/:id",
       verifyToken,
-      verifyTeacher,
+      verifyAdminOrTeacher,
       async (req, res) => {
         try {
           const classId = req.params.id;
@@ -405,7 +416,7 @@ async function run() {
     app.get(
       "/assigmnet/submission/count/:id",
       verifyToken,
-      verifyTeacher,
+      verifyAdminOrTeacher,
       async (req, res) => {
         try {
           const classId = req.params.id;
