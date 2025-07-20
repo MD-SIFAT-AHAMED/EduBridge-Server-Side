@@ -118,14 +118,22 @@ async function run() {
     // Get users with optional search
     app.get("/users", verifyToken, verifyAdmin, async (req, res) => {
       const search = req.query.search || "";
+      const page = parseInt(req.query.page) || 1;
+      const limit = parseInt(req.query.limit) || 1000;
+      const skip = (page - 1) * limit;
       const query = {
         $or: [
           { name: { $regex: search, $options: "i" } },
           { email: { $regex: search, $options: "i" } },
         ],
       };
-      const users = await usersCollection.find(query).toArray();
-      res.send(users);
+      const total = await usersCollection.countDocuments(query);
+      const users = await usersCollection
+        .find(query)
+        .skip(skip)
+        .limit(limit)
+        .toArray();
+      res.send({ total, users });
     });
 
     // User info save from Db
@@ -161,10 +169,18 @@ async function run() {
 
     // All pending teacher show
     app.get("/teacher-requests", verifyToken, verifyAdmin, async (req, res) => {
+      const page = parseInt(req.query.page) || 1;
+      const limit = parseInt(req.query.limit) || 1000;
+      const skip = (page - 1) * limit;
+      const total = await teachersCollection.countDocuments({
+        status: "pending",
+      });
       const teachers = await teachersCollection
         .find({ status: "pending" })
+        .skip(skip)
+        .limit(limit)
         .toArray();
-      res.send(teachers);
+      res.send({ total, teachers });
     });
 
     // All teacher current status
@@ -239,11 +255,21 @@ async function run() {
     // show All pending and approved class details
     app.get("/classes", verifyToken, verifyAdmin, async (req, res) => {
       try {
-        const statues = ["pending", "approved"];
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 1000;
+        const skip = (page - 1) * limit;
+
+        const status = ["pending", "approved"];
+        const total = await classesCollection.countDocuments({
+          status: { $in: status },
+        });
+
         const classes = await classesCollection
-          .find({ status: { $in: statues } })
+          .find({ status: { $in: status } })
+          .skip(skip)
+          .limit(limit)
           .toArray();
-        res.send(classes);
+        res.send({ total, classes });
       } catch (error) {
         res.status(500).send({ message: "Server error" });
       }
@@ -251,10 +277,18 @@ async function run() {
 
     // show all classes Public
     app.get("/classes/approved", async (req, res) => {
+      const page = parseInt(req.query.page) || 1;
+      const limit = parseInt(req.query.limit) || 1000;
+      const skip = (page - 1) * limit;
+      const total = await classesCollection.countDocuments({
+        status: "approved",
+      });
       const result = await classesCollection
         .find({ status: "approved" })
+        .skip(skip)
+        .limit(limit)
         .toArray();
-      res.send(result);
+      res.send({ total, result });
     });
 
     // specific class detials
@@ -282,8 +316,16 @@ async function run() {
       verifyTeacher,
       async (req, res) => {
         const email = req.params.email;
-        const result = await classesCollection.find({ email }).toArray();
-        res.send(result);
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 1000;
+        const skip = (page - 1) * limit;
+        const total = await classesCollection.countDocuments({ email });
+        const result = await classesCollection
+          .find({ email })
+          .skip(skip)
+          .limit(limit)
+          .toArray();
+        res.send({ total, result });
       }
     );
 
@@ -320,9 +362,18 @@ async function run() {
     app.put("/classes/:id", verifyToken, verifyTeacher, async (req, res) => {
       const id = req.params.id;
       const updatedData = req.body;
+      const { title } = updatedData;
       const result = await classesCollection.updateOne(
         { _id: new ObjectId(id) },
         { $set: updatedData }
+      );
+      await enrollCollection.updateMany(
+        { classId: id },
+        { $set: { title: title } }
+      );
+      await paymentCollection.updateMany(
+        { classId: id },
+        { $set: { classTitle: title } }
       );
       res.send(result);
     });
@@ -341,8 +392,18 @@ async function run() {
     // show User specific enroll classes
     app.get("/enroll/classes/:email", verifyToken, async (req, res) => {
       const email = req.params.email;
-      const enrollData = await enrollCollection.find({ email }).toArray();
-      res.send(enrollData);
+      const page = parseInt(req.query.page) || 1;
+      const limit = parseInt(req.query.limit) || 100;
+      const skip = (page - 1) * limit;
+
+      const total = await enrollCollection.countDocuments({ email });
+
+      const enrollData = await enrollCollection
+        .find({ email })
+        .skip(skip)
+        .limit(limit)
+        .toArray();
+      res.send({ total, enrollData });
     });
 
     // Enroll classes data store
@@ -369,13 +430,21 @@ async function run() {
 
     // Todo Assignment related api
 
-    // Assignment deatils
+    // All Assignment deatils
     app.get("/assignments/:id", verifyToken, async (req, res) => {
       const classId = req.params.id;
+      const page = parseInt(req.query.page) || 1;
+      const limit = parseInt(req.query.limit) || 100;
+      const skip = (page - 1) * limit;
+      const totalCount = await assignmentsCollection.countDocuments({
+        classId,
+      });
       const assingmentDeatils = await assignmentsCollection
         .find({ classId })
+        .skip(skip)
+        .limit(limit)
         .toArray();
-      res.send(assingmentDeatils);
+      res.send({ totalCount, assingmentDeatils });
     });
 
     //Assignment count
@@ -467,11 +536,26 @@ async function run() {
       const totalUsers = await usersCollection.estimatedDocumentCount();
       const totalClasses = await classesCollection.estimatedDocumentCount();
       const totalEnrollments = await enrollCollection.estimatedDocumentCount();
-      console.log(totalUsers, totalClasses, totalEnrollments);
       res.send({ totalUsers, totalClasses, totalEnrollments });
     });
 
     // Todo Payment related all routes
+
+    // user just her payment history show
+    app.get("/payments", verifyToken, async (req, res) => {
+      const email = req.query.email;
+      const page = parseInt(req.query.page) || 1;
+      const limit = parseInt(req.query.limit) || 100;
+      const skip = (page - 1) * limit;
+
+      const total = await paymentCollection.countDocuments({ email });
+      const payments = await paymentCollection
+        .find({ email })
+        .skip(skip)
+        .limit(limit)
+        .toArray();
+      res.send({ total, payments });
+    });
 
     // payments information store and enroll count update
     app.post("/payments", verifyToken, async (req, res) => {
