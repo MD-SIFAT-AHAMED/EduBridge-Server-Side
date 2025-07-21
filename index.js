@@ -3,19 +3,20 @@ const cors = require("cors");
 require("dotenv").config();
 const admin = require("firebase-admin");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
+const jwt = require("jsonwebtoken");
 
 const app = express();
 const port = process.env.PORT || 5000;
 
 // firebaseAdmin.js
-const decodedKey = Buffer.from(
-  process.env.ADMIN_SERVICE_KEY,
-  "base64"
-).toString("utf-8");
-const serviceAccount = JSON.parse(decodedKey);
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount),
-});
+// const decodedKey = Buffer.from(
+//   process.env.ADMIN_SERVICE_KEY,
+//   "base64"
+// ).toString("utf-8");
+// const serviceAccount = JSON.parse(decodedKey);
+// admin.initializeApp({
+//   credential: admin.credential.cert(serviceAccount),
+// });
 
 // Stripe payment secret key
 const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
@@ -62,7 +63,7 @@ async function run() {
       const token = authHeader.split(" ")[1];
       // Verify token
       try {
-        const decoded = await admin.auth().verifyIdToken(token);
+        const decoded = await jwt.verify(token, process.env.JWT_ACCESS_SECRET);
         req.decoded = decoded; // decoded.email, uid etc.
         next();
       } catch (err) {
@@ -109,6 +110,17 @@ async function run() {
 
       next();
     };
+
+    // Jwt token related api
+    app.post("/jwt", async (req, res) => {
+      const { email } = req.body;
+
+      const user = { email };
+      const token = jwt.sign(user, process.env.JWT_ACCESS_SECRET, {
+        expiresIn: "7d",
+      });
+      res.send({ token });
+    });
 
     //Todo All user ralated routes
 
