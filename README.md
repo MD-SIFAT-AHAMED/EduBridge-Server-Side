@@ -68,19 +68,3 @@ EduBridge is a full-stack educational platform where:
 
 ---
 
-## 🗂️ Project Structure
-
-```bash
-src/
-├── components/       # Shared components (Navbar, Footer, etc)
-├── layouts/          # MainLayout, AuthLayout, DashboardLayout
-├── pages/            # All route components
-│   ├── Home/
-│   ├── Classes/
-│   ├── Dashboard/
-│   └── ...
-├── hooks/            # Custom hooks (useAuth, useUserRole, useAxiosSecure)
-├── context/          # AuthProvider for global state
-├── routes/           # All route definitions (public/protected)
-├── utils/            # Helpers, secureAxios, privateRoute, etc
-└── main.jsx          # Entry point
