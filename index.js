@@ -128,7 +128,7 @@ async function run() {
     app.get("/users/info/:email", async (req, res) => {
       const email = req.params.email;
       const user = await usersCollection.findOne({ email });
-      // console.log("user role", user);
+
       res.send(user);
     });
 
@@ -315,8 +315,6 @@ async function run() {
         const result = await classesCollection.findOne({
           _id: new ObjectId(id),
         });
-        console.log(result);
-        console.log(id);
 
         if (!result) {
           return res.status(404).send({ message: "Class not found" });
@@ -452,7 +450,7 @@ async function run() {
     // All Assignment deatils
     app.get("/assignments/:id", verifyToken, async (req, res) => {
       const classId = req.params.id;
-      console.log(classId);
+
       const page = parseInt(req.query.page) || 1;
       const limit = parseInt(req.query.limit) || 100;
       const skip = (page - 1) * limit;
@@ -511,7 +509,7 @@ async function run() {
         try {
           const classId = req.params.id;
           const query = { classId };
-          console.log(query);
+
           const count = await submissionsCollection.countDocuments(query);
           res.send({ count });
         } catch (err) {
