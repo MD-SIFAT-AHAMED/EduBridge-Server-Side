@@ -297,7 +297,7 @@ async function run() {
     });
 
     // specific class detials
-    app.get("/classes/details/:id",verifyToken, async (req, res) => {
+    app.get("/classes/details/:id", verifyToken, async (req, res) => {
       try {
         const id = req.params.id;
         const result = await classesCollection.findOne({
@@ -440,18 +440,20 @@ async function run() {
     // All Assignment deatils
     app.get("/assignments/:id", verifyToken, async (req, res) => {
       const classId = req.params.id;
+      console.log(classId);
       const page = parseInt(req.query.page) || 1;
       const limit = parseInt(req.query.limit) || 100;
       const skip = (page - 1) * limit;
       const totalCount = await assignmentsCollection.countDocuments({
         classId,
       });
+      const enroll = await enrollCollection.findOne({ classId });
       const assingmentDeatils = await assignmentsCollection
         .find({ classId })
         .skip(skip)
         .limit(limit)
         .toArray();
-      res.send({ totalCount, assingmentDeatils });
+      res.send({ totalCount, assingmentDeatils, enroll });
     });
 
     //Assignment count
