@@ -8,7 +8,11 @@ const app = express();
 const port = process.env.PORT || 5000;
 
 // firebaseAdmin.js
-const serviceAccount = require("./firebaseAdmin.json");
+const decodedKey = Buffer.from(
+  process.env.ADMIN_SERVICE_KEY,
+  "base64"
+).toString("utf-8");
+const serviceAccount = JSON.parse(decodedKey);
 admin.initializeApp({
   credential: admin.credential.cert(serviceAccount),
 });
@@ -34,7 +38,7 @@ const client = new MongoClient(uri, {
 
 async function run() {
   try {
-    await client.connect();
+    // await client.connect();
 
     const db = client.db("edubridge");
     const usersCollection = db.collection("users");
@@ -109,9 +113,10 @@ async function run() {
     //Todo All user ralated routes
 
     // show user info
-    app.get("/users/info/:email", verifyToken, async (req, res) => {
+    app.get("/users/info/:email", async (req, res) => {
       const email = req.params.email;
       const user = await usersCollection.findOne({ email });
+      // console.log("user role", user);
       res.send(user);
     });
 
@@ -292,12 +297,14 @@ async function run() {
     });
 
     // specific class detials
-    app.get("/classes/:id", verifyToken, async (req, res) => {
+    app.get("/classes/details/:id",verifyToken, async (req, res) => {
       try {
         const id = req.params.id;
         const result = await classesCollection.findOne({
           _id: new ObjectId(id),
         });
+        console.log(result);
+        console.log(id);
 
         if (!result) {
           return res.status(404).send({ message: "Class not found" });
@@ -592,10 +599,10 @@ async function run() {
     });
 
     // Send a ping to confirm a successful connection
-    await client.db("admin").command({ ping: 1 });
-    console.log(
-      "Pinged your deployment. You successfully connected to MongoDB!"
-    );
+    // await client.db("admin").command({ ping: 1 });
+    // console.log(
+    //   "Pinged your deployment. You successfully connected to MongoDB!"
+    // );
   } finally {
     // Ensures that the client will close when you finish/error
     // await client.close();
